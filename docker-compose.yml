@@ -1,0 +1,64 @@
+version: "3.9"
+
+services:
+  postgres-master:
+    image: postgres:16-alpine
+    container_name: fiber-ddd-master-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fiber_ddd_master
+    ports:
+      - "5432:5432"
+    volumes:
+      - master_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-reporting:
+    image: postgres:16-alpine
+    container_name: fiber-ddd-reporting-db
+    restart: unless-stopped
+    environment:
+    
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fiber_ddd_reporting
+    ports:
+      - "5433:5432"
+    volumes:
+      - reporting_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fiber-ddd-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MASTER_DB_HOST: postgres-master
+      MASTER_DB_PORT: 5432
+      REPORTING_DB_HOST: postgres-reporting
+      REPORTING_DB_PORT: 5432
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      postgres-reporting:
+        condition: service_healthy
+
+volumes:
+  master_db_data:
+  reporting_db_data:
